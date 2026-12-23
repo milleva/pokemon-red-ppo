@@ -27,6 +27,13 @@ from probe import (
 )
 
 
+FRONT_DOOR_TILES = ((2, 7), (3, 7))
+
+
+def distance_to_front_door(x: int, y: int) -> int:
+    return min(abs(x - door_x) + abs(y - door_y) for door_x, door_y in FRONT_DOOR_TILES)
+
+
 class HouseEnv(gym.Env):
     def __init__(self, rom: bytes, state: bytes, max_steps: int):
         super().__init__()
@@ -59,6 +66,7 @@ class HouseEnv(gym.Env):
             raise ValueError(f"Expected a house save state, found map 0x{map_id:02X}.")
         self.elapsed_steps = 0
         self.reached_first_floor = map_id == HOUSE_1F
+        self.best_door_distance = distance_to_front_door(x, y) if map_id == HOUSE_1F else None
         return self.observation(map_id, x, y), {}
 
     def step(self, action):
@@ -72,6 +80,13 @@ class HouseEnv(gym.Env):
         terminated = map_id not in (HOUSE_1F, HOUSE_2F)
         truncated = not terminated and self.elapsed_steps >= self.max_steps
         reward = 1.0 if success else 0.1 if first_visit else 0.0
+        if map_id == HOUSE_1F:
+            distance = distance_to_front_door(x, y)
+            if self.best_door_distance is None:
+                self.best_door_distance = distance
+            elif distance < self.best_door_distance:
+                reward += 0.02 * (self.best_door_distance - distance)
+                self.best_door_distance = distance
         info = {
             "is_success": success,
             "reached_first_floor": self.reached_first_floor,
