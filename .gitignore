@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+roms/
+states/
+output/
+*.gb
+*.gbc
+*.state
+*.ram
+*.rtc
+runs/
+.DS_Store

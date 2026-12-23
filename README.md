@@ -1,0 +1,109 @@
+# Pokémon Red — Train PPO to leave the house
+
+Use Python 3.12. This starter runs Stable-Baselines3 PPO with an MLP policy on CPU. The model succeeds when it reaches Pallet Town from inside the player's house.
+
+## 1. Install
+
+Open a terminal in this directory.
+
+**Linux**
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+**macOS** uses the same commands with the CPU-index line omitted. **Windows PowerShell** uses the following commands.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+```
+
+On Windows, use `.\.venv\Scripts\python.exe` for the remaining commands if you haven't activated the virtual environment.
+
+## 2. Make a save state
+
+Put your English Pokémon Red (USA/Europe) ROM at `roms/pokemon_red.gb`. Reuse the bedroom state from Session 1 if you already created it. Otherwise launch PyBoy on a desktop.
+
+```bash
+python -m pyboy -w SDL2 --no-sound-emulation roms/pokemon_red.gb
+```
+
+Enter starts the game, **A** confirms, and **S** cancels. Start a new game. Once you can move around the upstairs bedroom, stand still with every menu closed and press **Z**. This creates `roms/pokemon_red.gb.state`. Press **Esc** to quit.
+
+```bash
+python probe.py roms/pokemon_red.gb --state roms/pokemon_red.gb.state
+```
+
+Check that the probe starts on map `0x26` and reports movement. If it stays in place, open `output/before.png` and rerun with `--actions` followed by a direction with open floor.
+
+## 3. Train and evaluate
+
+Run a short job to check the setup, then launch the first training run.
+
+```bash
+python house_ppo.py train --steps 1024 --run-dir runs/smoke
+python house_ppo.py train --steps 100000
+python house_ppo.py eval --image output/ppo-final.png
+```
+
+Training saves a model at `runs/house/house.zip`. Evaluation reports the number of exits in 50 random episodes and whether one greedy replay of the model exited from that same checkpoint within 128 decisions. Open `output/ppo-final.png` to see where it finished. `--state` lets you try another bedroom save state to check whether the policy can cope with a different starting tile.
+
+The model gets four direction buttons and sees the player's floor and tile position. Training gives +0.1 for the first visit downstairs and +1 for reaching Pallet Town. Each episode has a 128-decision cap. If you change it via `--max-steps`, use the same value for training and evaluation. Steps count button pulses.
+
+For a new training run, choose a fresh `--run-dir` and pass the same directory to `eval`. If you want to test the front-door task by itself, capture a first-floor state with `Z`, preserve it under a separate name such as `roms/first-floor.state`, and pass it with `--state` to both commands.
+
+### Record and replay an evaluation
+
+Add `--trace-file` to the evaluator you already use. For the downstairs checkpoint and stair landing save:
+
+```bash
+python3 house_ppo.py eval \
+  --state roms/stair_landing.state \
+  --run-dir runs/downstairs_landing \
+  --image output/downstairs-landing-final.png \
+  --trace-file output/downstairs-landing.json
+```
+
+This still runs the random baseline and saves the requested screenshot. Only the greedy PPO episode goes into the JSON. `--model` can select an explicit checkpoint instead of using `--run-dir`.
+
+To record the stitched bedroom and downstairs evaluation with the current checkpoints:
+
+```bash
+python3 eval_house_stitched.py \
+  --downstairs-model runs/downstairs_landing/house.zip \
+  --trace-file output/stitched-landing.json
+```
+
+The stitched evaluator starts from `roms/base.state`, uses `runs/house/house.zip` upstairs, and switches to the selected downstairs model at the stairs. Its `--state`, `--bedroom-model`, `--downstairs-model`, `--trace` console output, and final screenshot options work as usual. Choose a fresh trace filename for each recording; existing traces are not overwritten.
+
+Watch either JSON in a PyBoy window, or verify every decision without a window:
+
+```bash
+python3 replay_trace.py replay output/downstairs-landing.json
+python3 replay_trace.py replay output/stitched-landing.json
+python3 replay_trace.py replay output/downstairs-landing.json --headless
+python3 replay_trace.py replay output/stitched-landing.json --headless
+```
+
+Replay needs PyBoy, the matching ROM, and the matching starting save state; it needs no PPO models. The JSON stores their paths and SHA-256 hashes, the trace and PyBoy versions, the actual ordered button events and frame counts, and the expected map and tile coordinates after each decision. It contains no ROM or save-state bytes. Paths are read relative to the working directory. If you move the assets, pass `--rom PATH` and `--state PATH` to replay; their hashes must still match. Replay stops and reports the first decision whose position differs. Existing `pyboy-input-trace-v1` JSON traces remain replayable.
+
+Record through the evaluators above; this replaces the older `replay_trace.py record --adapter house_eval_adapter` workflow.
+
+### See progress
+
+```bash
+python -m tensorboard.main --logdir runs
+```
+
+Open [http://localhost:6006](http://localhost:6006). For actual exits during training, check the `is_success` column in `runs/house/episodes.monitor.csv`.
+
+### Verification
+
+The pinned stack was installed and checked on Linux with Python 3.12.16 and CPU PyTorch. The training and evaluation commands were exercised with a small test cartridge. The recording and headless replay commands above were also verified locally with the current stitched checkpoints and the `roms/stair_landing.state` / `runs/downstairs_landing` single-model pair. Reproducing those checks requires the matching local ROM, states, and checkpoints. The [PyBoy controls](https://docs.pyboy.dk/wiki/development/getting-started), [SB3 PPO API](https://stable-baselines3.readthedocs.io/en/v2.9.2/modules/ppo.html), and [PyTorch installer](https://pytorch.org/get-started/locally/) cover the APIs and platform install options.
