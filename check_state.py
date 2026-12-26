@@ -8,23 +8,11 @@ from pyboy import PyBoy
 
 from probe import advance, load_red_rom
 
+from constants.addresses import *
+
 MAP_ADDRESS = 0xD35E
 Y_ADDRESS = 0xD361
 X_ADDRESS = 0xD362
-
-POKEMON_1=0xD164
-POKEMON_2=0xD165
-POKEMON_3=0xD166
-POKEMON_4=0xD167
-POKEMON_5=0xD168
-POKEMON_6=0xD169
-
-P1_LEVEL=0xD18C
-P2_LEVEL=0xD1B8
-P3_LEVEL=0xD1E4
-P4_LEVEL=0xD210
-P5_LEVEL=0xD23C
-P6_LEVEL=0xD268
 
 
 
@@ -39,10 +27,10 @@ def read_ram_static(emulator: PyBoy) -> tuple[int, int, int]:
         emulator.memory[MAP_ADDRESS],
         emulator.memory[X_ADDRESS],
         emulator.memory[Y_ADDRESS],
-        emulator.memory[POKEMON_1],
-        emulator.memory[POKEMON_2],
-        emulator.memory[P1_LEVEL],
-        emulator.memory[P2_LEVEL],
+        emulator.memory[POKEMON_1.get("address")],
+        #emulator.memory[POKEMON_2],
+        #emulator.memory[P1_LEVEL],
+        #emulator.memory[P2_LEVEL],
     )
 
 
