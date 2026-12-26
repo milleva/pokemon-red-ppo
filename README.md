@@ -2,6 +2,12 @@
 
 Use Python 3.12. This starter runs Stable-Baselines3 PPO with an MLP policy on CPU. The model succeeds when it reaches Pallet Town from inside the player's house.
 
+## RAM map & constants
+https://datacrystal.tcrf.net/wiki/Pok%C3%A9mon_Red_and_Blue/RAM_map
+
+https://github.com/pret/pokered/blob/master/constants/map_constants.asm
+
+
 ## Using pyboy
 - alias made for
 `alias pyboy="python3 -m pyboy -w SDL2 --no-sound-emulation"`
@@ -49,6 +55,12 @@ python probe.py roms/pokemon_red.gb --state roms/pokemon_red.gb.state
 ```
 
 Check that the probe starts on map `0x26` and reports movement. If it stays in place, open `output/before.png` and rerun with `--actions` followed by a direction with open floor.
+
+To print only the saved state's `(map_id, x, y)` after the evaluator's one-frame initialization, run:
+
+```bash
+python3 check_state.py roms/pokemon_red.gb --state roms/base.state
+```
 
 ## 3. Train and evaluate
 
