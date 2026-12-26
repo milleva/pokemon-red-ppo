@@ -2,6 +2,13 @@
 
 Use Python 3.12. This starter runs Stable-Baselines3 PPO with an MLP policy on CPU. The model succeeds when it reaches Pallet Town from inside the player's house.
 
+## Using pyboy
+- alias made for
+`alias pyboy="python3 -m pyboy -w SDL2 --no-sound-emulation"`
+- create a new state by pressing `Z` in game.
+- start rom from state
+`pyboy [rompath] -l [statepath]` e.g. `pyboy roms/pokemon.red.gb -l roms/base.state`
+
 ## 1. Install
 
 Open a terminal in this directory.
