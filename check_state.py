@@ -14,7 +14,13 @@ MAP_ADDRESS = 0xD35E
 Y_ADDRESS = 0xD361
 X_ADDRESS = 0xD362
 
+BATTLE_TURNS=0xCCD5
 
+def print_const(emulator: PyBoy, const: any) -> None:
+    name = const.get("name")
+    address = const.get("address")
+    value = emulator.memory[address]
+    print(f"'{name}' (0x{address:04X}) = 0x{value:04X}")
 
 def print_from_ram(emulator: PyBoy, address: int) -> None:
     print(f"0x{address:04X}")
@@ -27,7 +33,7 @@ def read_ram_static(emulator: PyBoy) -> tuple[int, int, int]:
         emulator.memory[MAP_ADDRESS],
         emulator.memory[X_ADDRESS],
         emulator.memory[Y_ADDRESS],
-        emulator.memory[POKEMON_1.get("address")],
+        emulator.memory[BATTLE_TURNS],
         #emulator.memory[POKEMON_2],
         #emulator.memory[P1_LEVEL],
         #emulator.memory[P2_LEVEL],
@@ -52,14 +58,14 @@ def main() -> None:
             advance(emulator, 1, render=False)
             read_result = read_ram_static(emulator)
 
-            print("--- wtf ---")
-            for res in read_result:
-                print(f"0x{res:04X}")
-            print("--- wtf ---")
+            print("-yoyo-")
+            #print_from_ram(emulator, POKEMON_1.get("address"))
+            def pc(shit: any):
+                print_const(emulator, shit)
 
-            print("yoyo")
-            print_from_ram(emulator, POKEMON_1)
-            print("yoyo")
+            pc(POKEMON_1)
+            pc(P1_LEVEL)
+            print("-yoyo-")
 
             print(read_result)
 
