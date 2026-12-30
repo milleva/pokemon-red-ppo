@@ -196,7 +196,7 @@ def main() -> None:
     parser.add_argument("--state", type=Path, default=Path("roms/base.state"))
     parser.add_argument("--run-dir", type=Path, default=Path("runs/house"))
     parser.add_argument("--steps", type=int, default=100_000, help="training decision budget")
-    parser.add_argument("--max-steps", type=int, default=128, help="decision limit per episode")
+    parser.add_argument("--max-steps", type=int, default=256, help="decision limit per episode")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--model", type=Path, help="model path for eval")
     parser.add_argument("--random-episodes", type=int, default=50, help="random baseline trials")
