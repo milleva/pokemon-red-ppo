@@ -54,13 +54,22 @@ class HouseEnv(gym.Env):
         self.state = state
         self.max_steps = max_steps
         self.action_space = spaces.Discrete(len(DIRECTIONS))
-        self.observation_space = spaces.Box(0.0, 1.0, shape=(8,), dtype=np.float32)
+        self.observation_space = spaces.Box(0.0, 2.0, shape=(57,), dtype=np.float32)
         self.emulator = PyBoy(BytesIO(rom), window="null", sound_emulated=False)
         self.emulator.set_emulation_speed(0)
 
+    def collision_grid(self) -> np.ndarray:
+        """Return a 7x7 terrain grid: 0 blocked, 1 walkable, 2 player."""
+        area_collision_matrix = self.emulator.game_area_collision()[::2, ::2]
+        reduced = area_collision_matrix[1:-1, 1:-2].astype(np.float32)
+        if reduced.shape != (7, 7):
+            raise ValueError(f"Expected a 7x7 collision grid, got {reduced.shape}.")
+        reduced[3, 3] = 2.0
+        return reduced
+
     def observation(self, map_id: int, x: int, y: int) -> np.ndarray:
         previous_map_id, previous_x, previous_y = self.previous_position
-        return np.array(
+        state = np.array(
             [
                 min(x, MAX_COORDS) / MAX_COORDS,
                 min(y, MAX_COORDS) / MAX_COORDS,
@@ -73,6 +82,7 @@ class HouseEnv(gym.Env):
             ],
             dtype=np.float32,
         )
+        return np.concatenate((state, self.collision_grid().ravel()))
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
