@@ -45,6 +45,7 @@ def calc_reward(
         reward += 0.01
     return reward
 
+MAX_COORDS = 20
 
 class HouseEnv(gym.Env):
     def __init__(self, rom: bytes, state: bytes, max_steps: int):
@@ -61,13 +62,13 @@ class HouseEnv(gym.Env):
         previous_map_id, previous_x, previous_y = self.previous_position
         return np.array(
             [
-                min(x, 10) / 10,
-                min(y, 10) / 10,
+                min(x, MAX_COORDS) / MAX_COORDS,
+                min(y, MAX_COORDS) / MAX_COORDS,
                 map_id / 300,## normalize map_id to 0-1 float
                 HOUSE_1F in self.visited_maps,
                 self.previous_action_failed,
-                min(previous_x, 10) / 10,
-                min(previous_y, 10) / 10,
+                min(previous_x, MAX_COORDS) / MAX_COORDS,
+                min(previous_y, MAX_COORDS) / MAX_COORDS,
                 previous_map_id / 300,
             ],
             dtype=np.float32,
