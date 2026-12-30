@@ -26,10 +26,24 @@ from probe import (
     tap_direction,
 )
 
-## todo
-def calc_reward() -> float:
-    ##
-    return 0
+
+def calc_reward(
+    map_id: int,
+    x: int,
+    y: int,
+    visited_maps: set[int],
+    visited_coordinates: set[tuple[int, int, int]],
+) -> float:
+    """Award +1 per new map and +0.01 per new coordinate in this episode."""
+    reward = 0.0
+    if map_id not in visited_maps:
+        visited_maps.add(map_id)
+        reward += 1.0
+    coordinate = (map_id, x, y)
+    if coordinate not in visited_coordinates:
+        visited_coordinates.add(coordinate)
+        reward += 0.01
+    return reward
 
 
 class HouseEnv(gym.Env):
@@ -39,17 +53,22 @@ class HouseEnv(gym.Env):
         self.state = state
         self.max_steps = max_steps
         self.action_space = spaces.Discrete(len(DIRECTIONS))
-        self.observation_space = spaces.Box(0.0, 1.0, shape=(5,), dtype=np.float32)
+        self.observation_space = spaces.Box(0.0, 1.0, shape=(8,), dtype=np.float32)
         self.emulator = PyBoy(BytesIO(rom), window="null", sound_emulated=False)
         self.emulator.set_emulation_speed(0)
 
     def observation(self, map_id: int, x: int, y: int) -> np.ndarray:
+        previous_map_id, previous_x, previous_y = self.previous_position
         return np.array(
             [
                 min(x, 10) / 10,
                 min(y, 10) / 10,
                 map_id / 300,## normalize map_id to 0-1 float
-                self.reached_first_floor,
+                HOUSE_1F in self.visited_maps,
+                self.previous_action_failed,
+                min(previous_x, 10) / 10,
+                min(previous_y, 10) / 10,
+                previous_map_id / 300,
             ],
             dtype=np.float32,
         )
@@ -62,10 +81,15 @@ class HouseEnv(gym.Env):
         if map_id not in (HOUSE_1F, HOUSE_2F):
             raise ValueError(f"Expected a house save state, found map 0x{map_id:02X}.")
         self.elapsed_steps = 0
+        self.visited_maps = {map_id}
+        self.visited_coordinates = {(map_id, x, y)}
+        self.previous_action_failed = False
+        self.previous_position = (map_id, x, y)
 
         return self.observation(map_id, x, y), {}
 
     def step(self, action):
+        self.previous_position = read_position(self.emulator)
         tap_direction(self.emulator, DIRECTIONS[int(action)], render=False)
         self.elapsed_steps += 1
 
@@ -73,9 +97,15 @@ class HouseEnv(gym.Env):
         terminated = False
         truncated = not terminated and self.elapsed_steps >= self.max_steps
 
-        reward = calc_reward(map_id)
+        reward = calc_reward(map_id, x, y, self.visited_maps, self.visited_coordinates)
+        self.previous_action_failed = (map_id, x, y) == self.previous_position
+        if self.previous_action_failed:
+            reward -= 0.01
 
         info = {
+            "is_success": PALLET_TOWN in self.visited_maps,
+            "reached_areas_count": len(self.visited_maps),
+            "reached_first_floor": HOUSE_1F in self.visited_maps,
             "map_id": map_id,
         }
         return self.observation(map_id, x, y), reward, terminated, truncated, info
@@ -90,7 +120,7 @@ def train(env: HouseEnv, args: argparse.Namespace) -> None:
     monitored = Monitor(
         env,
         filename=str(args.run_dir / "episodes"),
-        info_keywords=("is_success", "reached_first_floor"),
+        info_keywords=("is_success", "reached_first_floor", "reached_areas_count"),
     )
     try:
         model = PPO(

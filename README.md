@@ -81,6 +81,21 @@ The model gets four direction buttons and sees the player's floor and tile posit
 
 For a new training run, choose a fresh `--run-dir` and pass the same directory to `eval`. If you want to test the front-door task by itself, capture a first-floor state with `Z`, preserve it under a separate name such as `roms/first-floor.state`, and pass it with `--state` to both commands.
 
+### General exploration reward
+
+`general_ppo.py` gives +1 when an action first reaches a new map in the current episode, plus +0.01 when the action ends at a new `(map_id, x, y)` coordinate. The rewards add together: arriving on a new map earns +1.01. Coordinates use the raw tile position, so the same `(x, y)` on different maps counts separately. Only the position at the end of each action is counted. Moving to a previously visited coordinate earns 0. Each action whose raw `(map_id, x, y)` stays unchanged incurs a -0.01 penalty, including repeated blocked inputs; every such input still counts as a step. This detects lack of movement, so animations that finish at the same map and tile also incur the penalty. Each reset clears both histories and marks the starting map and coordinate as already visited. Histories are separate for each environment.
+
+The general policy observes eight values, in order: current x, current y, current map ID, whether the first floor has been visited this episode, whether the previous action failed to move, previous x, previous y, and previous map ID. Both current and previous coordinates are clipped at 10 and divided by 10, and both map IDs are divided by 300. The previous position is the raw position immediately before the most recent action, including blocked actions and map changes. On reset it equals the starting position.
+
+The failed-move flag (the fifth value) is 0 on reset, 1 when an action leaves the raw `(map_id, x, y)` unchanged, and returns to 0 after movement or a map change. Like the no-movement penalty, it does not distinguish obstacles from animations that finish at the same map and tile. Models trained with the earlier four- or five-value observations cannot be evaluated with this version; train a fresh model in a new run directory. Existing recorded traces still replay independently of the model.
+
+The general policy uses the same directional button timing and 128-action episode limit as the house policy. Episodes continue after reaching Pallet Town until the action limit; `is_success` records whether Pallet Town was reached at any point in the episode. Episode reward includes coordinate bonuses, so a positive return alone does not establish that the agent left its starting map. Start a new training run with:
+
+```bash
+python general_ppo.py train --steps 100000 --run-dir runs/general-exploration
+python general_ppo.py eval --run-dir runs/general-exploration
+```
+
 ### Record and replay an evaluation
 
 Add `--trace-file` to the evaluator you already use. For the downstairs checkpoint and stair landing save:
